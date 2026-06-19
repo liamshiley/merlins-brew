@@ -7,15 +7,15 @@
 
 const int SCREEN_WIDTH = 1280;
 const int SCREEN_HEIGHT = 720;
-const int SCALE = 5;
-const int INGREDIANT_SCALE = 10;
+const int SCALE = 6;
+const int INGREDIANT_SCALE = 4;
 const int INGREDIANT_COUNT = 5;
 const int POTION_COUNT = 3;
-const int START_RECAPIE_SIZE = 10;
+const int START_RECAPIE_SIZE = 5;
 const int MAX_RECAPIE_SIZE = 8;
-const int CUT_OFF = SCREEN_HEIGHT/6;
+const int CUT_OFF = SCREEN_WIDTH/10;
 const float MOVEMENT_SPEED = 1000.0f;
-const float FALLING_SPEED = 100.0f;
+const float FALLING_SPEED = 250.0f;
 
 #define MAX_INGREDIANTS 64
 
@@ -173,33 +173,33 @@ int loadAssets(Cauldron *cauldron, Ingrediant *ingrediants){
 
     //Load Ingrediants
     ingrediants[0].name = "Batwing";
+    ingrediants[0].sprite = loadTexture("batwing.png");
     SDL_QueryTexture(ingrediants[0].sprite, NULL, NULL, &w, &h);
     ingrediants[0].boxLocation = (SDL_Rect) {0, 0, INGREDIANT_SCALE * w, INGREDIANT_SCALE * h};
-    ingrediants[0].sprite = loadTexture("batwing.png");
     ingrediants[0].value = 0;    
     
     ingrediants[1].name = "Eyeball";
+    ingrediants[1].sprite = loadTexture("eyeball.png");
     SDL_QueryTexture(ingrediants[1].sprite, NULL, NULL, &w, &h);
     ingrediants[1].boxLocation = (SDL_Rect) {0, 0, INGREDIANT_SCALE * w, INGREDIANT_SCALE * h};
-    ingrediants[1].sprite = loadTexture("eyeball.png");
     ingrediants[1].value = 1;    
 
     ingrediants[2].name = "Fly";
+    ingrediants[2].sprite = loadTexture("fly.png");
     SDL_QueryTexture(ingrediants[2].sprite, NULL, NULL, &w, &h);
     ingrediants[2].boxLocation = (SDL_Rect) {0, 0, INGREDIANT_SCALE * w, INGREDIANT_SCALE * h};
-    ingrediants[2].sprite = loadTexture("fly.png");
     ingrediants[2].value = 2;    
 
     ingrediants[3].name = "Hairball"; 
+    ingrediants[3].sprite = loadTexture("hairball.png");
     SDL_QueryTexture(ingrediants[3].sprite, NULL, NULL, &w, &h);
     ingrediants[3].boxLocation = (SDL_Rect) {0, 0, INGREDIANT_SCALE * w, INGREDIANT_SCALE * h};
-    ingrediants[3].sprite = loadTexture("hairball.png");
     ingrediants[3].value = 3;    
 
     ingrediants[4].name = "Mushroom";
+    ingrediants[4].sprite = loadTexture("mushroom.png");
     SDL_QueryTexture(ingrediants[4].sprite, NULL, NULL, &w, &h);
     ingrediants[4].boxLocation = (SDL_Rect) {0, 0, INGREDIANT_SCALE * w, INGREDIANT_SCALE * h};
-    ingrediants[4].sprite = loadTexture("mushroom.png");
     ingrediants[4].value = 4;    
 
     return 1;
@@ -326,14 +326,21 @@ int main(){
         if(state.current_recapie_ammount == 0){
             state.currentRecapie = malloc(sizeof(Ingrediant) * state.current_recapie_size);
             printf("current recapie size = %d\n", state.current_recapie_size);
-            //StartY based on the current recapie size
-            int startY = (SCREEN_HEIGHT - ((ingrediants[0].boxLocation.h * state.current_recapie_size) + (state.current_recapie_size - 1) * 10)) / 2;
-            for(int i = 0; i < state.current_recapie_size; i++){
+            int padding = 10; int maxH = 0;
+	    for(int i = 0; i < INGREDIANT_COUNT; i++){
+		if(ingrediants[i].boxLocation.h > maxH){
+			maxH= ingrediants[i].boxLocation.h;
+		}
+	    }
+	    int totalHeight = state.current_recapie_size * maxH + (state.current_recapie_size - 1) * padding;
+	    //StartY based on the current recapie size
+	    int startY = (SCREEN_HEIGHT - totalHeight) / 2;
+	    for(int i = 0; i < state.current_recapie_size; i++){
                 state.currentRecapie[i] = spawnRandItem(ingrediants);
                 //Starting x
-                state.currentRecapie[i].boxLocation.x = 20;
+                state.currentRecapie[i].boxLocation.x = CUT_OFF/2 - state.currentRecapie[i].boxLocation.w/2;
                 //Padding between items
-                state.currentRecapie[i].boxLocation.y = startY + i * (state.currentRecapie[i].boxLocation.h + 10);
+                state.currentRecapie[i].boxLocation.y = startY + i * (maxH + padding);
                 printf("%s\n", state.currentRecapie[i].name);
             }
             state.current_recapie_ammount = state.current_recapie_size;
