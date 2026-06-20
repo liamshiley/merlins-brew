@@ -35,6 +35,7 @@ typedef struct {
     SDL_Rect boxLocation;
     int value;
     int visible;
+    double angle;
 } Ingrediant;
 
 typedef struct {
@@ -220,6 +221,7 @@ Ingrediant spawnRandItem(Ingrediant *ingrediants){
     newItem.boxLocation.x = randomNum;
     newItem.boxLocation.y = 0;
     newItem.visible = 0;
+    newItem.angle = 0.0f;
     return newItem;
 }
 
@@ -248,6 +250,12 @@ void moveCauldron(Cauldron *cauldron, int direction, float delta_time){
 
 void itemFalling(Ingrediant *ingrediant, float delta_time){
     float distance_to_move = FALLING_SPEED * delta_time;
+    double angle = ingrediant->angle + 2.5f;
+    ingrediant->angle += 2.5f;
+    SDL_Point center;
+    center.x = ingrediant->boxLocation.w / 2;
+    center.y = ingrediant->boxLocation.h / 2;
+    SDL_RenderCopyEx(renderer, ingrediant->sprite, NULL, &ingrediant->boxLocation, angle, &center, SDL_FLIP_NONE);
     ingrediant->boxLocation.y += distance_to_move;
 }
 
@@ -331,8 +339,6 @@ int main(){
                       state.ingrediantsOnScreen[i].boxLocation.x + state.ingrediantsOnScreen[i].boxLocation.w < (cauldron.boxLocation.x + cauldron.boxLocation.w)) || 
                      (state.ingrediantsOnScreen[i].boxLocation.x > cauldron.boxLocation.x && state.ingrediantsOnScreen[i].boxLocation.x < (cauldron.boxLocation.x + cauldron.boxLocation.w)) )){
                 state.ingrediantsOnScreen[i].visible = 1;
-            } else{
-                SDL_RenderCopy(renderer, state.ingrediantsOnScreen[i].sprite, NULL, &state.ingrediantsOnScreen[i].boxLocation);
             }
         }
         shrinkArray(&state);
