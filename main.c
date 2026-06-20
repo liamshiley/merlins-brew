@@ -34,6 +34,7 @@ typedef struct {
     SDL_Texture *sprite;
     SDL_Rect boxLocation;
     int value;
+    int visible;
 } Ingrediant;
 
 typedef struct {
@@ -218,6 +219,7 @@ Ingrediant spawnRandItem(Ingrediant *ingrediants){
     randomNum = (rand() % (max - min + 1)) + min;
     newItem.boxLocation.x = randomNum;
     newItem.boxLocation.y = 0;
+    newItem.visible = 0;
     return newItem;
 }
 
@@ -249,6 +251,16 @@ void itemFalling(Ingrediant *ingrediant, float delta_time){
     ingrediant->boxLocation.y += distance_to_move;
 }
 
+void shrinkArray(GameState *state){
+    int k = 0;
+    for(int i = 0; i < state->numOnScreen; i++){
+        if(state->ingrediantsOnScreen[i].visible == 0){
+            state->ingrediantsOnScreen[k] = state->ingrediantsOnScreen[i];
+            k++;
+        }
+    }
+    state->numOnScreen = k;
+}
 
 int main(){  
     srand(time(NULL));
@@ -263,12 +275,11 @@ int main(){
         sdl_close();
         return -1;
     }
+    float timeToSpawn = 1.2f;
     int quit = -1;
     SDL_Event e;
     Uint64 last_time = SDL_GetPerformanceCounter();
     //Spawn ONE random item on screen
-    state.ingrediantsOnScreen[state.numOnScreen] = spawnRandItem(ingrediants);
-    state.numOnScreen++;
 
     state.current_recapie_ammount = 0;
     //Main Event loop
@@ -286,7 +297,12 @@ int main(){
             state.delta_time = 0.05f;
         }
         last_time = current_time;
-
+        timeToSpawn -= state.delta_time;
+        if(timeToSpawn <= 0.0f){
+            state.ingrediantsOnScreen[state.numOnScreen] = spawnRandItem(ingrediants);
+            state.numOnScreen++;
+            timeToSpawn = 1.2f;
+        }
         const Uint8* currentKeyStates = SDL_GetKeyboardState(NULL);
         if(currentKeyStates[SDL_SCANCODE_LEFT]){
             moveCauldron(&cauldron ,-1, state.delta_time);
@@ -303,25 +319,23 @@ int main(){
         SDL_RenderCopy(renderer, cauldron.sprite, NULL, &cauldron.boxLocation);
 
         //Render and move all ingrediants
-        for(int i = 0; i < state.numOnScreen; i++){
+        int loopNum = state.numOnScreen;
+        for(int i = 0; i < loopNum; i++){
             itemFalling(&state.ingrediantsOnScreen[i], state.delta_time);
-            if(state.ingrediantsOnScreen[i].boxLocation.y > SCREEN_HEIGHT - state.ingrediantsOnScreen[i].boxLocation.h){
-                state.numOnScreen--;
-            //Horrible if statement
+            if(state.ingrediantsOnScreen[i].boxLocation.y > SCREEN_HEIGHT){
+               state.ingrediantsOnScreen[i].visible = 1;
+               //Horrible if statement
             } else if((state.ingrediantsOnScreen[i].boxLocation.y + state.ingrediantsOnScreen[i].boxLocation.h > cauldron.boxLocation.y && 
                         state.ingrediantsOnScreen[i].boxLocation.y + state.ingrediantsOnScreen[i].boxLocation.h < (cauldron.boxLocation.y + cauldron.boxLocation.h)) && 
                     ((state.ingrediantsOnScreen[i].boxLocation.x + state.ingrediantsOnScreen[i].boxLocation.w  > cauldron.boxLocation.x && 
                       state.ingrediantsOnScreen[i].boxLocation.x + state.ingrediantsOnScreen[i].boxLocation.w < (cauldron.boxLocation.x + cauldron.boxLocation.w)) || 
                      (state.ingrediantsOnScreen[i].boxLocation.x > cauldron.boxLocation.x && state.ingrediantsOnScreen[i].boxLocation.x < (cauldron.boxLocation.x + cauldron.boxLocation.w)) )){
-                printf("CAUGHT!\n");
-                state.numOnScreen--;
-
+                state.ingrediantsOnScreen[i].visible = 1;
             } else{
                 SDL_RenderCopy(renderer, state.ingrediantsOnScreen[i].sprite, NULL, &state.ingrediantsOnScreen[i].boxLocation);
             }
         }
-        
-
+        shrinkArray(&state);
         //Gen a new ingrediant list
         if(state.current_recapie_ammount == 0){
             state.currentRecapie = malloc(sizeof(Ingrediant) * state.current_recapie_size);
