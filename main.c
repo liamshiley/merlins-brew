@@ -14,7 +14,7 @@ const int POTION_COUNT = 3;
 const int START_RECAPIE_SIZE = 5;
 const int MAX_RECAPIE_SIZE = 8;
 const int CUT_OFF = SCREEN_WIDTH/10;
-const float MOVEMENT_SPEED = 1000.0f;
+const float MOVEMENT_SPEED = 500.0f;
 const float FALLING_SPEED = 250.0f;
 
 #define MAX_INGREDIANTS 64
@@ -259,6 +259,19 @@ void itemFalling(Ingrediant *ingrediant, float delta_time){
     ingrediant->boxLocation.y += distance_to_move;
 }
 
+
+void shrinkRecapieArray(GameState *state){
+    int k = 0;
+    for(int i = 0; i < state->current_recapie_size - state->current_recapie_ammount; i++){
+        if(state->currentRecapie[i].visible == 0){
+            state->currentRecapie[k] = state->currentRecapie[i];
+            k++;
+        }
+    }
+}
+
+
+
 void shrinkArray(GameState *state){
     int k = 0;
     for(int i = 0; i < state->numOnScreen; i++){
@@ -269,6 +282,16 @@ void shrinkArray(GameState *state){
     }
     state->numOnScreen = k;
 }
+
+void checkCol(GameState *state, int index){
+    int startIndex = state->current_recapie_ammount;
+    printf("StartIndex for currentRecapie: %d\n", state->current_recapie_ammount);
+    if(state->ingrediantsOnScreen[index].value == state->currentRecapie[startIndex].value){ 
+        state->current_recapie_ammount++;
+    }
+}
+
+
 
 int main(){  
     srand(time(NULL));
@@ -289,7 +312,7 @@ int main(){
     Uint64 last_time = SDL_GetPerformanceCounter();
     //Spawn ONE random item on screen
 
-    state.current_recapie_ammount = 0;
+    state.current_recapie_ammount = state.current_recapie_size;
     //Main Event loop
     while(quit != 0){
         while(SDL_PollEvent(&e) != 0){
@@ -339,11 +362,13 @@ int main(){
                       state.ingrediantsOnScreen[i].boxLocation.x + state.ingrediantsOnScreen[i].boxLocation.w < (cauldron.boxLocation.x + cauldron.boxLocation.w)) || 
                      (state.ingrediantsOnScreen[i].boxLocation.x > cauldron.boxLocation.x && state.ingrediantsOnScreen[i].boxLocation.x < (cauldron.boxLocation.x + cauldron.boxLocation.w)) )){
                 state.ingrediantsOnScreen[i].visible = 1;
+                checkCol(&state, i);
+                
             }
         }
         shrinkArray(&state);
         //Gen a new ingrediant list
-        if(state.current_recapie_ammount == 0){
+        if(state.current_recapie_ammount == state.current_recapie_size){
             state.currentRecapie = malloc(sizeof(Ingrediant) * state.current_recapie_size);
             printf("current recapie size = %d\n", state.current_recapie_size);
             int padding = 10; int maxH = 0;
@@ -363,17 +388,16 @@ int main(){
                 state.currentRecapie[i].boxLocation.y = startY + i * (maxH + padding);
                 printf("%s\n", state.currentRecapie[i].name);
             }
-            state.current_recapie_ammount = state.current_recapie_size;
+            state.current_recapie_ammount = 0;
         }
         //Draw UI
         SDL_SetRenderDrawColor(renderer, 0x00, 0x00, 0x00, 0);
         SDL_Rect seperator = {CUT_OFF, 0, 5, SCREEN_HEIGHT};
         SDL_RenderFillRect(renderer, &seperator);
         //Redner ingrediant list
-        for(int i = 0; i < state.current_recapie_ammount; i++){
+        for(int i = state.current_recapie_ammount; i < state.current_recapie_size; i++){
             SDL_RenderCopy(renderer, state.currentRecapie[i].sprite, NULL, &state.currentRecapie[i].boxLocation);
         }
-
         //HIT BOXES:
         SDL_SetRenderDrawColor(renderer, 0x00, 0x00, 0x00, 1);
         SDL_RenderDrawRect(renderer,&cauldron.boxLocation);
