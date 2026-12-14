@@ -1,0 +1,17 @@
+# Build output
+*.exe
+*.dll
+*.o
+*.obj
+/MerlinsBrew
+
+# Debug files
+*.pdb
+*.ilk
+*.dSYM/
+*.stackdump
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
