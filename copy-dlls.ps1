@@ -4,7 +4,7 @@
 $bin = 'C:\msys64\mingw64\bin'
 $queue = New-Object System.Collections.Queue
 # SDL3.dll is loaded by SDL2.dll at runtime, so it isn't in the import list
-'SDL2.dll', 'SDL2_image.dll', 'SDL2_ttf.dll', 'SDL3.dll' | ForEach-Object { $queue.Enqueue($_) }
+'SDL2.dll', 'SDL2_image.dll', 'SDL2_ttf.dll', 'SDL3.dll', 'libcurl-4.dll', 'libcjson-1.dll' | ForEach-Object { $queue.Enqueue($_) }
 $seen = @{}
 
 while ($queue.Count -gt 0) {
