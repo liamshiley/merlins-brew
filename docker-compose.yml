@@ -1,0 +1,68 @@
+# Start:  docker compose up -d --build
+# Tests:  docker compose run --rm test
+# Stop:   docker compose down        (add -v to also delete all saved scores)
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment: &db-settings
+      POSTGRES_USER: merlin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+      POSTGRES_DB: merlins_brew
+    volumes:
+      - scores:/var/lib/postgresql/data
+      # Postgres only runs this the first time, when the scores volume is empty
+      - ./server/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck: &db-healthcheck
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: ./server
+    # --reload restarts the API when you save a file in server/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app
+    environment: &api-settings
+      PGHOST: db
+      PGUSER: merlin
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: merlins_brew
+    volumes:
+      - ./server/app:/srv/app:ro
+    ports:
+      # 127.0.0.1 means only this PC can reach it
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # The tests get their own database, kept in memory, so they never touch real scores
+  test-db:
+    profiles: [test]
+    image: postgres:17-alpine
+    environment:
+      <<: *db-settings
+      POSTGRES_DB: merlins_brew_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck: *db-healthcheck
+
+  test:
+    profiles: [test]
+    build: ./server
+    command: pytest
+    environment:
+      <<: *api-settings
+      PGHOST: test-db
+      PGDATABASE: merlins_brew_test
+    volumes:
+      - ./server/app:/srv/app:ro
+      - ./server/db:/srv/db:ro
+      - ./server/tests:/srv/tests:ro
+    depends_on:
+      test-db:
+        condition: service_healthy
+
+volumes:
+  scores:
