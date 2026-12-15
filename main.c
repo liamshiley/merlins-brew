@@ -11,9 +11,9 @@
 const int SCREEN_WIDTH = 1280;
 const int SCREEN_HEIGHT = 720;
 const int SCALE = 6;
-const int INGREDIANT_SCALE = 4;
+const int INGREDIENT_SCALE = 4;
 const int POTION_COUNT = 3;
-const int START_RECAPIE_SIZE = 5;
+const int START_RECIPE_SIZE = 5;
 const int CUT_OFF = SCREEN_WIDTH/10;
 const float MOVEMENT_SPEED = 500.0f;
 const float FALLING_SPEED = 250.0f;
@@ -26,12 +26,16 @@ const int LIST_TOP = 56;
 const int LIST_BOTTOM = 656;
 const int SLOT_SIZE = 24; //Unscaled size of the selected frame, the biggest thing in a slot
 
-const float SPAWN_TIME = 1.2f;
+//Difficulty: every few recipes the level goes up, and ingredients spawn more often
+const float SPAWN_TIME = 1.2f;          //Seconds between ingredients at level 1
+const float SPAWN_TIME_STEP = 0.1f;     //How much faster each level is
+const float MIN_SPAWN_TIME = 0.4f;      //It never gets faster than this
+const int RECIPES_PER_LEVEL = 3;
 
-#define MAX_INGREDIANTS 64
-#define MAX_RECAPIE_SIZE 8
+#define MAX_INGREDIENTS 64
+#define MAX_RECIPE_SIZE 8
 #define MAX_HEALTH 3
-#define INGREDIANT_COUNT 5
+#define INGREDIENT_COUNT 5
 
 
 SDL_Window *window = NULL;
@@ -49,7 +53,7 @@ typedef struct {
     int value;
     int visible;
     double angle;
-} Ingrediant;
+} Ingredient;
 
 typedef struct {
     char *name;
@@ -63,14 +67,14 @@ typedef struct {
 } BackgroundUI;
 
 typedef struct {
-    Ingrediant ingrediantsOnScreen[MAX_INGREDIANTS];
+    Ingredient ingredientsOnScreen[MAX_INGREDIENTS];
     int numOnScreen;
     int level;
-    int current_recapie_size;
-    int current_recapie_ammount;
-    Ingrediant currentRecapie[MAX_RECAPIE_SIZE];
+    int current_recipe_size;
+    int current_recipe_amount;
+    Ingredient currentRecipe[MAX_RECIPE_SIZE];
     int health;
-    int recapiesCompleted;
+    int recipesCompleted;
     float timeToSpawn;
     float delta_time;
 }GameState;
@@ -105,7 +109,7 @@ typedef struct {
     int running;
     GameState state;
     Cauldron cauldron;
-    Ingrediant ingrediants[INGREDIANT_COUNT];
+    Ingredient ingredients[INGREDIENT_COUNT];
     UIAssets ui;
 
     //Submitting a score
@@ -169,7 +173,7 @@ int get_mouse_display(){
 
 int init(){
     if(SDL_Init(SDL_INIT_VIDEO) < 0){
-        fprintf(stderr, "SDL could not be initalized. Error: %s\n", SDL_GetError());
+        fprintf(stderr, "SDL could not be initialized. Error: %s\n", SDL_GetError());
         return -1;
     }
 #ifdef _WIN32
@@ -182,24 +186,24 @@ int init(){
     //To make it resizeable, uncomment this out:
     // SDL_SetWindowResizable(window, SDL_TRUE);
     if(window == NULL){
-        fprintf(stderr, "Window could not be initalized. Error: %s\n", SDL_GetError());
+        fprintf(stderr, "Window could not be initialized. Error: %s\n", SDL_GetError());
         return -1;
     }
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED |SDL_RENDERER_PRESENTVSYNC);
     if(renderer == NULL){
-        fprintf(stderr, "Renderer could not be initalized. Error: %s\n", SDL_GetError());
+        fprintf(stderr, "Renderer could not be initialized. Error: %s\n", SDL_GetError());
         return -1;
 
     }
     //Initialize PNG loading
     int imgFlags = IMG_INIT_PNG;
     if(!(IMG_Init(imgFlags) & imgFlags)){
-        fprintf(stderr, "SDL_image could not be initalized. Error: %s\n", SDL_GetError());
+        fprintf(stderr, "SDL_image could not be initialized. Error: %s\n", SDL_GetError());
         return -1;
     }
     //Initialize font loading
     if(TTF_Init() != 0){
-        fprintf(stderr, "SDL_ttf could not be initalized. Error: %s\n", TTF_GetError());
+        fprintf(stderr, "SDL_ttf could not be initialized. Error: %s\n", TTF_GetError());
         return -1;
     }
 
@@ -255,9 +259,9 @@ SDL_Texture *loadTexture(const char *path){
 }
 
 
-//void loadAssets(Cauldron *cauldron, Ingrediant *ingrediants, Potion *potions, BackgroundUI *uis){
+//void loadAssets(Cauldron *cauldron, Ingredient *ingredients, Potion *potions, BackgroundUI *uis){
 
-int loadAssets(Cauldron *cauldron, Ingrediant *ingrediants, UIAssets *ui){
+int loadAssets(Cauldron *cauldron, Ingredient *ingredients, UIAssets *ui){
 
    //Load Cauldron
     cauldron->sprite = loadTexture("cauldron.png");
@@ -271,39 +275,39 @@ int loadAssets(Cauldron *cauldron, Ingrediant *ingrediants, UIAssets *ui){
     cauldron->boxLocation.x = SCREEN_WIDTH/2 - cauldron->boxLocation.w/2;
     cauldron->boxLocation.y = SCREEN_HEIGHT - cauldron->boxLocation.h;
 
-    //Load Ingrediants
-    ingrediants[0].name = "Batwing";
-    ingrediants[0].sprite = loadTexture("batwing.png");
-    SDL_QueryTexture(ingrediants[0].sprite, NULL, NULL, &w, &h);
-    ingrediants[0].boxLocation = (SDL_Rect) {0, 0, INGREDIANT_SCALE * w, INGREDIANT_SCALE * h};
-    ingrediants[0].value = 0;    
+    //Load Ingredients
+    ingredients[0].name = "Batwing";
+    ingredients[0].sprite = loadTexture("batwing.png");
+    SDL_QueryTexture(ingredients[0].sprite, NULL, NULL, &w, &h);
+    ingredients[0].boxLocation = (SDL_Rect) {0, 0, INGREDIENT_SCALE * w, INGREDIENT_SCALE * h};
+    ingredients[0].value = 0;    
     
-    ingrediants[1].name = "Eyeball";
-    ingrediants[1].sprite = loadTexture("eyeball.png");
-    SDL_QueryTexture(ingrediants[1].sprite, NULL, NULL, &w, &h);
-    ingrediants[1].boxLocation = (SDL_Rect) {0, 0, INGREDIANT_SCALE * w, INGREDIANT_SCALE * h};
-    ingrediants[1].value = 1;    
+    ingredients[1].name = "Eyeball";
+    ingredients[1].sprite = loadTexture("eyeball.png");
+    SDL_QueryTexture(ingredients[1].sprite, NULL, NULL, &w, &h);
+    ingredients[1].boxLocation = (SDL_Rect) {0, 0, INGREDIENT_SCALE * w, INGREDIENT_SCALE * h};
+    ingredients[1].value = 1;    
 
-    ingrediants[2].name = "Fly";
-    ingrediants[2].sprite = loadTexture("fly.png");
-    SDL_QueryTexture(ingrediants[2].sprite, NULL, NULL, &w, &h);
-    ingrediants[2].boxLocation = (SDL_Rect) {0, 0, INGREDIANT_SCALE * w, INGREDIANT_SCALE * h};
-    ingrediants[2].value = 2;    
+    ingredients[2].name = "Fly";
+    ingredients[2].sprite = loadTexture("fly.png");
+    SDL_QueryTexture(ingredients[2].sprite, NULL, NULL, &w, &h);
+    ingredients[2].boxLocation = (SDL_Rect) {0, 0, INGREDIENT_SCALE * w, INGREDIENT_SCALE * h};
+    ingredients[2].value = 2;    
 
-    ingrediants[3].name = "Hairball"; 
-    ingrediants[3].sprite = loadTexture("hairball.png");
-    SDL_QueryTexture(ingrediants[3].sprite, NULL, NULL, &w, &h);
-    ingrediants[3].boxLocation = (SDL_Rect) {0, 0, INGREDIANT_SCALE * w, INGREDIANT_SCALE * h};
-    ingrediants[3].value = 3;    
+    ingredients[3].name = "Hairball"; 
+    ingredients[3].sprite = loadTexture("hairball.png");
+    SDL_QueryTexture(ingredients[3].sprite, NULL, NULL, &w, &h);
+    ingredients[3].boxLocation = (SDL_Rect) {0, 0, INGREDIENT_SCALE * w, INGREDIENT_SCALE * h};
+    ingredients[3].value = 3;    
 
-    ingrediants[4].name = "Mushroom";
-    ingrediants[4].sprite = loadTexture("mushroom.png");
-    SDL_QueryTexture(ingrediants[4].sprite, NULL, NULL, &w, &h);
-    ingrediants[4].boxLocation = (SDL_Rect) {0, 0, INGREDIANT_SCALE * w, INGREDIANT_SCALE * h};
-    ingrediants[4].value = 4;    
+    ingredients[4].name = "Mushroom";
+    ingredients[4].sprite = loadTexture("mushroom.png");
+    SDL_QueryTexture(ingredients[4].sprite, NULL, NULL, &w, &h);
+    ingredients[4].boxLocation = (SDL_Rect) {0, 0, INGREDIENT_SCALE * w, INGREDIENT_SCALE * h};
+    ingredients[4].value = 4;    
 
-    for(int i = 0; i < INGREDIANT_COUNT; i++){
-        if(ingrediants[i].sprite == NULL){
+    for(int i = 0; i < INGREDIENT_COUNT; i++){
+        if(ingredients[i].sprite == NULL){
             return -1;
         }
     }
@@ -330,8 +334,8 @@ int loadAssets(Cauldron *cauldron, Ingrediant *ingrediants, UIAssets *ui){
 }
 
 void freeAssets(Game *game){
-    for(int i = 0; i < INGREDIANT_COUNT; i++){
-        SDL_DestroyTexture(game->ingrediants[i].sprite);
+    for(int i = 0; i < INGREDIENT_COUNT; i++){
+        SDL_DestroyTexture(game->ingredients[i].sprite);
     }
     SDL_DestroyTexture(game->cauldron.sprite);
     SDL_DestroyTexture(game->ui.textBox);
@@ -345,12 +349,12 @@ void freeAssets(Game *game){
     if(game->ui.smallFont) TTF_CloseFont(game->ui.smallFont);
 }
 
-Ingrediant spawnRandItem(Ingrediant *ingrediants){
-    //Choose ingrediant
+Ingredient spawnRandItem(Ingredient *ingredients){
+    //Choose ingredient
     int min = 0;
     int max = 4;
     int randomNum = (rand() % (max - min + 1)) + min;
-    Ingrediant newItem = ingrediants[randomNum];
+    Ingredient newItem = ingredients[randomNum];
      
     min = CUT_OFF;
     max = SCREEN_WIDTH - newItem.boxLocation.w;
@@ -362,9 +366,9 @@ Ingrediant spawnRandItem(Ingrediant *ingrediants){
     return newItem;
 }
 
-Ingrediant spawnItem(Ingrediant *ingrediants, int num){
-    Ingrediant newItem = ingrediants[num];
-    newItem.name = ingrediants[num].name;
+Ingredient spawnItem(Ingredient *ingredients, int num){
+    Ingredient newItem = ingredients[num];
+    newItem.name = ingredients[num].name;
     return newItem;
 }
 
@@ -385,16 +389,16 @@ void moveCauldron(Cauldron *cauldron, int direction, float delta_time){
     }
 }
 
-void itemFalling(Ingrediant *ingrediant, float delta_time){
-    ingrediant->angle += 2.5f;
-    ingrediant->boxLocation.y += FALLING_SPEED * delta_time;
+void itemFalling(Ingredient *ingredient, float delta_time){
+    ingredient->angle += 2.5f;
+    ingredient->boxLocation.y += FALLING_SPEED * delta_time;
 }
 
-void drawFallingItem(Ingrediant *ingrediant){
+void drawFallingItem(Ingredient *ingredient){
     SDL_Point center;
-    center.x = ingrediant->boxLocation.w / 2;
-    center.y = ingrediant->boxLocation.h / 2;
-    SDL_RenderCopyEx(renderer, ingrediant->sprite, NULL, &ingrediant->boxLocation, ingrediant->angle, &center, SDL_FLIP_NONE);
+    center.x = ingredient->boxLocation.w / 2;
+    center.y = ingredient->boxLocation.h / 2;
+    SDL_RenderCopyEx(renderer, ingredient->sprite, NULL, &ingredient->boxLocation, ingredient->angle, &center, SDL_FLIP_NONE);
 }
 
 //The bottom of the item is inside the cauldron, and so is its left or right side
@@ -411,11 +415,11 @@ int touchesCauldron(SDL_Rect item, SDL_Rect cauldron){
 }
 
 
-void shrinkRecapieArray(GameState *state){
+void shrinkRecipeArray(GameState *state){
     int k = 0;
-    for(int i = 0; i < state->current_recapie_size - state->current_recapie_ammount; i++){
-        if(state->currentRecapie[i].visible == 0){
-            state->currentRecapie[k] = state->currentRecapie[i];
+    for(int i = 0; i < state->current_recipe_size - state->current_recipe_amount; i++){
+        if(state->currentRecipe[i].visible == 0){
+            state->currentRecipe[k] = state->currentRecipe[i];
             k++;
         }
     }
@@ -426,32 +430,39 @@ void shrinkRecapieArray(GameState *state){
 void shrinkArray(GameState *state){
     int k = 0;
     for(int i = 0; i < state->numOnScreen; i++){
-        if(state->ingrediantsOnScreen[i].visible == 0){
-            state->ingrediantsOnScreen[k] = state->ingrediantsOnScreen[i];
+        if(state->ingredientsOnScreen[i].visible == 0){
+            state->ingredientsOnScreen[k] = state->ingredientsOnScreen[i];
             k++;
         }
     }
     state->numOnScreen = k;
 }
 
-void newRecapie(GameState *state, Ingrediant *ingrediants){
-    printf("current recapie size = %d\n", state->current_recapie_size);
-    for(int i = 0; i < state->current_recapie_size; i++){
-        state->currentRecapie[i] = spawnRandItem(ingrediants);
-        printf("%s\n", state->currentRecapie[i].name);
+void newRecipe(GameState *state, Ingredient *ingredients){
+    printf("current recipe size = %d\n", state->current_recipe_size);
+    for(int i = 0; i < state->current_recipe_size; i++){
+        state->currentRecipe[i] = spawnRandItem(ingredients);
+        printf("%s\n", state->currentRecipe[i].name);
     }
-    state->current_recapie_ammount = 0;
+    state->current_recipe_amount = 0;
+}
+
+//Seconds between ingredients at the current level
+float spawnTime(GameState *state){
+    float time = SPAWN_TIME - (state->level - 1) * SPAWN_TIME_STEP;
+    return time > MIN_SPAWN_TIME ? time : MIN_SPAWN_TIME;
 }
 
 void checkCol(Game *game, int index){
     GameState *state = &game->state;
-    Ingrediant *wanted = &state->currentRecapie[state->current_recapie_ammount];
+    Ingredient *wanted = &state->currentRecipe[state->current_recipe_amount];
 
-    if(state->ingrediantsOnScreen[index].value == wanted->value){
-        state->current_recapie_ammount++;
-        if(state->current_recapie_ammount == state->current_recapie_size){
-            state->recapiesCompleted++;
-            newRecapie(state, game->ingrediants);
+    if(state->ingredientsOnScreen[index].value == wanted->value){
+        state->current_recipe_amount++;
+        if(state->current_recipe_amount == state->current_recipe_size){
+            state->recipesCompleted++;
+            state->level = 1 + state->recipesCompleted / RECIPES_PER_LEVEL;
+            newRecipe(state, game->ingredients);
         }
     } else {
         state->health--;
@@ -608,23 +619,23 @@ void drawHealth(UIAssets *ui, int health){
     }
 }
 
-void drawRecapie(UIAssets *ui, GameState *state){
+void drawRecipe(UIAssets *ui, GameState *state){
     //Use the biggest scale that still fits every slot
-    int scale = (LIST_BOTTOM - LIST_TOP) / (state->current_recapie_size * SLOT_SIZE);
-    if(scale > INGREDIANT_SCALE){
-        scale = INGREDIANT_SCALE;
+    int scale = (LIST_BOTTOM - LIST_TOP) / (state->current_recipe_size * SLOT_SIZE);
+    if(scale > INGREDIENT_SCALE){
+        scale = INGREDIENT_SCALE;
     }
     int slot = SLOT_SIZE * scale;
-    int startY = (LIST_TOP + LIST_BOTTOM - state->current_recapie_size * slot) / 2;
+    int startY = (LIST_TOP + LIST_BOTTOM - state->current_recipe_size * slot) / 2;
 
-    for(int i = 0; i < state->current_recapie_size; i++){
+    for(int i = 0; i < state->current_recipe_size; i++){
         int centerX = CUT_OFF / 2;
         int centerY = startY + i * slot + slot / 2;
-        int selected = i == state->current_recapie_ammount;
+        int selected = i == state->current_recipe_amount;
         drawCentered(selected ? ui->itemFrameSelected : ui->itemFrame, centerX, centerY, scale);
         //Items that were already caught leave an empty frame behind
-        if(i >= state->current_recapie_ammount){
-            drawCentered(state->currentRecapie[i].sprite, centerX, centerY, scale);
+        if(i >= state->current_recipe_amount){
+            drawCentered(state->currentRecipe[i].sprite, centerX, centerY, scale);
         }
     }
 }
@@ -666,11 +677,11 @@ void gameplayEnter(Game *game){
     GameState *state = &game->state;
     state->level = 1;
     state->health = MAX_HEALTH;
-    state->recapiesCompleted = 0;
+    state->recipesCompleted = 0;
     state->numOnScreen = 0;
     state->timeToSpawn = SPAWN_TIME;
-    state->current_recapie_size = START_RECAPIE_SIZE;
-    newRecapie(state, game->ingrediants);
+    state->current_recipe_size = START_RECIPE_SIZE;
+    newRecipe(state, game->ingredients);
     game->submitStatus = REQUEST_NONE; //Each game can be submitted once
     game->submitId = 0;
     game->cauldron.boxLocation.x = SCREEN_WIDTH/2 - game->cauldron.boxLocation.w/2;
@@ -681,9 +692,12 @@ void gameplayUpdate(Game *game){
 
     state->timeToSpawn -= state->delta_time;
     if(state->timeToSpawn <= 0.0f){
-        state->ingrediantsOnScreen[state->numOnScreen] = spawnRandItem(game->ingrediants);
-        state->numOnScreen++;
-        state->timeToSpawn = SPAWN_TIME;
+        //The array is far bigger than needed, but never write past its end
+        if(state->numOnScreen < MAX_INGREDIENTS){
+            state->ingredientsOnScreen[state->numOnScreen] = spawnRandItem(game->ingredients);
+            state->numOnScreen++;
+        }
+        state->timeToSpawn = spawnTime(state);
     }
 
     const Uint8* currentKeyStates = SDL_GetKeyboardState(NULL);
@@ -695,7 +709,7 @@ void gameplayUpdate(Game *game){
 
     //Stop as soon as the player is out of health
     for(int i = 0; i < state->numOnScreen && state->health > 0; i++){
-        Ingrediant *item = &state->ingrediantsOnScreen[i];
+        Ingredient *item = &state->ingredientsOnScreen[i];
         itemFalling(item, state->delta_time);
         if(item->boxLocation.y > SCREEN_HEIGHT){
             item->visible = 1;
@@ -712,22 +726,18 @@ void gameplayRender(Game *game){
 
     SDL_RenderCopy(renderer, game->cauldron.sprite, NULL, &game->cauldron.boxLocation);
     for(int i = 0; i < state->numOnScreen; i++){
-        drawFallingItem(&state->ingrediantsOnScreen[i]);
+        drawFallingItem(&state->ingredientsOnScreen[i]);
     }
 
     //Draw UI
     SDL_SetRenderDrawColor(renderer, 0x00, 0x00, 0x00, 0);
-    SDL_Rect seperator = {CUT_OFF, 0, 5, SCREEN_HEIGHT};
-    SDL_RenderFillRect(renderer, &seperator);
+    SDL_Rect separator = {CUT_OFF, 0, 5, SCREEN_HEIGHT};
+    SDL_RenderFillRect(renderer, &separator);
     drawHealth(&game->ui, state->health);
-    drawRecapie(&game->ui, state);
+    drawRecipe(&game->ui, state);
     char count[32];
-    snprintf(count, sizeof(count), "Recipes: %d", state->recapiesCompleted);
+    snprintf(count, sizeof(count), "Recipes: %d", state->recipesCompleted);
     drawTextBox(&game->ui, (SDL_Rect){4, 668, CUT_OFF - 8, 40}, count, game->ui.smallFont);
-
-    //HIT BOXES:
-    SDL_SetRenderDrawColor(renderer, 0x00, 0x00, 0x00, 1);
-    SDL_RenderDrawRect(renderer, &game->cauldron.boxLocation);
 }
 
 // ---------- Retry state ----------
@@ -743,7 +753,7 @@ static const Button RETRY_QUIT_BUTTON = {{460, 554, 360, 96}, "Quit"};
 
 //The server doesn't accept a score of 0, and each game can only be submitted once
 int canSubmit(Game *game){
-    return game->state.recapiesCompleted > 0 &&
+    return game->state.recipesCompleted > 0 &&
            (game->submitStatus == REQUEST_NONE || game->submitStatus == REQUEST_FAILED);
 }
 
@@ -751,7 +761,7 @@ void submitScore(Game *game){
     if(!canSubmit(game) || game->playerName[0] == '\0'){
         return;
     }
-    game->submitId = leaderboardSubmit(game->playerName, game->state.recapiesCompleted);
+    game->submitId = leaderboardSubmit(game->playerName, game->state.recipesCompleted);
     game->submitStatus = game->submitId ? REQUEST_WAITING : REQUEST_FAILED;
 }
 
@@ -819,7 +829,7 @@ const char *rankSuffix(int rank){
 void retryRender(Game *game){
     UIAssets *ui = &game->ui;
     char text[64];
-    snprintf(text, sizeof(text), "Recipes completed: %d", game->state.recapiesCompleted);
+    snprintf(text, sizeof(text), "Recipes completed: %d", game->state.recipesCompleted);
     drawTextBox(ui, SCORE_BOX, text, ui->buttonFont);
 
     if(canSubmit(game)){
@@ -931,7 +941,7 @@ int main(int argc, char* argv[]){
         sdl_close();
         return -1;
     }
-    if(loadAssets(&game.cauldron, game.ingrediants, &game.ui) == -1){
+    if(loadAssets(&game.cauldron, game.ingredients, &game.ui) == -1){
         freeAssets(&game);
         sdl_close();
         return -1;
@@ -940,7 +950,7 @@ int main(int argc, char* argv[]){
     char serverFile[1024];
     assetPath(serverFile, sizeof(serverFile), "server.txt");
     if(leaderboardInit(serverFile) != 0){
-        fprintf(stderr, "Leaderboard could not be initalized\n");
+        fprintf(stderr, "Leaderboard could not be initialized\n");
     }
     SDL_StopTextInput(); //SDL starts with this on, only the retry screen needs it
     game.running = 1;
