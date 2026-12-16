@@ -1,4 +1,4 @@
-"""The leaderboard API. See server/README.md for exactly what each route should do."""
+"""Leaderboard routes: POST /scores saves a score and returns its rank, GET /scores returns the top scores. The full API contract is in server/README.md."""
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, StringConstraints
